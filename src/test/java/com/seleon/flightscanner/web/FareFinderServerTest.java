@@ -47,6 +47,11 @@ class FareFinderServerTest {
         return new FareFinderService(ryanAir, new RyanAirSnapshotStore(Path.of("src/test/resources")));
     }
 
+    private FareFinderService serviceWith(FakeFareSource ryanAir, FakeFareSource wizzAir) {
+        return new FareFinderService(ryanAir, new RyanAirSnapshotStore(Path.of("src/test/resources")),
+                duration -> wizzAir);
+    }
+
     @Test
     void pageResponseContainsCommonAndRyanAirBlocks() throws Exception {
         start(serviceWith(new FakeFareSource("RyanAir", List.of())));
@@ -57,6 +62,26 @@ class FareFinderServerTest {
         assertTrue(response.headers().firstValue("Content-Type").orElse("").contains("text/html"));
         assertTrue(response.body().contains("data-block=\"common\""), "common block present");
         assertTrue(response.body().contains("data-block=\"ryanair\""), "ryanair block present");
+        assertTrue(response.body().contains("data-block=\"wizzair\""), "wizzair block present");
+    }
+
+    @Test
+    void wizzSearchRunsOnlyTheWizzProviderAndReturnsItsFares() throws Exception {
+        Fare fare = new Fare("Wizz Air", "WRO", "BCN",
+                LocalDateTime.parse("2026-03-05T06:15:00"), LocalDateTime.parse("2026-03-19T10:10:00"),
+                new BigDecimal("1778"), "PLN", null);
+        FakeFareSource ryanAir = new FakeFareSource("RyanAir", List.of());
+        FakeFareSource wizzAir = new FakeFareSource("Wizz Air", List.of(fare));
+        start(serviceWith(ryanAir, wizzAir));
+
+        HttpResponse<String> response = get(
+                "/api/wizzair/search?origin=WRO&periodFrom=2026-03&periodTo=2026-05&tripDuration=WEEKEND");
+
+        assertEquals(200, response.statusCode());
+        assertEquals(1, wizzAir.searchCalls);
+        assertEquals(0, ryanAir.searchCalls, "RyanAir must not run on a Wizz search");
+        assertTrue(response.body().contains("\"sourceName\":\"Wizz Air\""));
+        assertTrue(response.body().contains("\"destination\":\"BCN\""));
     }
 
     @Test

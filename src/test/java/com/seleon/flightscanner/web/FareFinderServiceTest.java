@@ -2,6 +2,7 @@ package com.seleon.flightscanner.web;
 
 import com.seleon.flightscanner.common.Fare;
 import com.seleon.flightscanner.nearbyairports.IataCode;
+import com.seleon.flightscanner.wizzair.TripDuration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -83,6 +84,37 @@ class FareFinderServiceTest {
 
         assertEquals(1, ryanAir.searchCalls);
         assertEquals(IataCode.WRO, ryanAir.lastRequest.getOrigin());
+        assertEquals(1, result.size());
+        assertSame(fare, result.get(0));
+    }
+
+    @Test
+    void wizzAirSearchUsesTheParsedDurationAndRunsOnlyTheWizzSource() {
+        Fare fare = new Fare("Wizz Air", "WRO", "BCN",
+                LocalDateTime.parse("2026-03-05T06:15:00"), LocalDateTime.parse("2026-03-19T10:10:00"),
+                new BigDecimal("1778"), "PLN", null);
+        FakeFareSource wizzAir = new FakeFareSource("Wizz Air", List.of(fare));
+        FakeFareSource ryanAir = new FakeFareSource("RyanAir", List.of());
+        TripDuration[] captured = new TripDuration[1];
+        FareFinderService service = new FareFinderService(
+                ryanAir,
+                new RyanAirSnapshotStore(Path.of("src/test/resources")),
+                duration -> {
+                    captured[0] = duration;
+                    return wizzAir;
+                });
+
+        Map<String, String> form = Map.of(
+                "origin", "WRO",
+                "periodFrom", "2026-03",
+                "periodTo", "2026-05",
+                "tripDuration", "WEEKEND");
+        List<Fare> result = service.wizzAirSearch(form);
+
+        assertEquals(TripDuration.WEEKEND, captured[0]);
+        assertEquals(1, wizzAir.searchCalls);
+        assertEquals(0, ryanAir.searchCalls, "RyanAir must not run on a Wizz search");
+        assertEquals(IataCode.WRO, wizzAir.lastRequest.getOrigin());
         assertEquals(1, result.size());
         assertSame(fare, result.get(0));
     }

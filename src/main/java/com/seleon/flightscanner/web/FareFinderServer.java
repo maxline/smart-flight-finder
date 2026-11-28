@@ -18,8 +18,9 @@ import java.util.Map;
 
 /**
  * Minimal embedded web server for the fare finder, built on {@code com.sun.net.httpserver}
- * (no new dependencies). Serves one static page and the RyanAir JSON endpoints:
- * the last snapshot on open and a live search on refresh.
+ * (no new dependencies). Serves one static page and the per-provider JSON endpoints: the last
+ * RyanAir snapshot on open, a RyanAir live search on refresh, and a Wizz Air live search. Each
+ * provider is searched on its own; results are never mixed.
  */
 public class FareFinderServer {
 
@@ -34,6 +35,7 @@ public class FareFinderServer {
         this.server.createContext("/", this::handlePage);
         this.server.createContext("/api/ryanair/snapshot", this::handleSnapshot);
         this.server.createContext("/api/ryanair/search", this::handleSearch);
+        this.server.createContext("/api/wizzair/search", this::handleWizzSearch);
     }
 
     public void start() {
@@ -71,6 +73,11 @@ public class FareFinderServer {
     private void handleSearch(HttpExchange exchange) throws IOException {
         Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
         handleFares(exchange, () -> service.ryanAirSearch(query));
+    }
+
+    private void handleWizzSearch(HttpExchange exchange) throws IOException {
+        Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
+        handleFares(exchange, () -> service.wizzAirSearch(query));
     }
 
     private void handleFares(HttpExchange exchange, FareSupplier supplier) throws IOException {
