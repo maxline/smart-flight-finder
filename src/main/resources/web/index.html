@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fare finder</title>
+<style>
+  :root { --ink:#1d2433; --muted:#6b7385; --line:#d9dde7; --bg:#f6f7fb; --card:#fff; --accent:#2b5cdb; --err:#b4231f; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.4 system-ui, sans-serif; color:var(--ink); background:var(--bg); padding:20px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; margin-bottom:14px; }
+  .card h2 { font-size:15px; margin:0 0 10px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:flex-end; }
+  label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--muted); }
+  label.inline { flex-direction:row; align-items:center; gap:6px; color:var(--ink); font-size:13px; }
+  input[type=text], input[type=number], input[type=time], input[type=date], input[type=month], select {
+    padding:5px 7px; border:1px solid var(--line); border-radius:5px; font:inherit; color:var(--ink); min-width:110px; }
+  button { font:inherit; padding:6px 12px; border-radius:5px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; }
+  .hint { font-size:12px; color:var(--muted); margin-top:6px; }
+  .tag { font-size:11px; background:#eef1f8; color:var(--muted); padding:1px 6px; border-radius:99px; margin-left:6px; }
+  .status { font-size:12px; color:var(--muted); margin-top:8px; }
+  .status.error { color:var(--err); }
+</style>
+</head>
+<body>
+
+<h1>Fare finder</h1>
+<div class="sub">Common filters, then each provider in turn. Passengers fixed at 1.</div>
+
+<!-- Common block: filters shared by all providers -->
+<div class="card" data-block="common">
+  <h2>Common filters <span class="tag">all providers</span></h2>
+  <div class="row">
+    <label>Origin <input type="text" name="origin" value="WRO" size="5"></label>
+    <label>Period from <input type="month" name="periodFrom" value="2026-12"></label>
+    <label>Period to <input type="month" name="periodTo" value="2027-02"></label>
+    <label>Trip type
+      <select name="tripType">
+        <option value="ONE_WAY">One way</option>
+        <option value="ROUND_TRIP">Round trip</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<!-- RyanAir block: provider filters, buttons and results -->
+<div class="card" data-block="ryanair">
+  <h2>RyanAir filters</h2>
+  <div class="row">
+    <label>Holiday type
+      <select name="holidayType">
+        <option value="">- choose -</option>
+        <option value="BEACH">Beach</option>
+        <option value="CITY_BREAK">City break</option>
+        <option value="FAMILY">Family</option>
+        <option value="NIGHT_LIFE">Night life</option>
+        <option value="OUTDOOR">Outdoor</option>
+      </select>
+    </label>
+    <label>Depart from <input type="time" name="timeFrom" value="00:00"></label>
+    <label>Depart to <input type="time" name="timeTo" value="23:59"></label>
+    <label>Max price <input type="number" name="maxPrice" min="0" style="width:110px"></label>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <span style="font-size:12px;color:var(--muted)">Days of week</span>
+    <label class="inline"><input type="checkbox" name="day" value="MONDAY"> Mon</label>
+    <label class="inline"><input type="checkbox" name="day" value="TUESDAY"> Tue</label>
+    <label class="inline"><input type="checkbox" name="day" value="WEDNESDAY"> Wed</label>
+    <label class="inline"><input type="checkbox" name="day" value="THURSDAY"> Thu</label>
+    <label class="inline"><input type="checkbox" name="day" value="FRIDAY" checked> Fri</label>
+    <label class="inline"><input type="checkbox" name="day" value="SATURDAY" checked> Sat</label>
+    <label class="inline"><input type="checkbox" name="day" value="SUNDAY" checked> Sun</label>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label class="inline"><input type="checkbox" name="exactDate" data-toggle="exact"> Exact date</label>
+    <span data-exact style="display:none" class="row">
+      <label>Exact from <input type="date" name="exactFrom"></label>
+      <label>Exact to <input type="date" name="exactTo"></label>
+    </span>
+  </div>
+  <div class="hint">Exact date is off by default: the period is then whole months, each from the first to the last day.</div>
+
+  <div class="row" style="margin-top:12px">
+    <button class="primary" data-action="snapshot">RyanAir</button>
+    <button data-action="refresh">Refresh (live search)</button>
+  </div>
+  <div class="status" data-status="ryanair"></div>
+
+  <table data-results="ryanair" style="margin-top:10px">
+    <thead>
+      <tr><th>Source</th><th>Origin</th><th>Destination</th><th>Outbound</th><th>Inbound</th><th>Price</th><th>Currency</th><th>Flight</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<script>
+const common = document.querySelector('[data-block="common"]');
+const ryan = document.querySelector('[data-block="ryanair"]');
+const status = document.querySelector('[data-status="ryanair"]');
+const tbody = document.querySelector('[data-results="ryanair"] tbody');
+
+// Exact-date toggle: show the exact-date inputs only when checked.
+const toggle = ryan.querySelector('[data-toggle="exact"]');
+const exactBox = ryan.querySelector('[data-exact]');
+toggle.addEventListener('change', () => { exactBox.style.display = toggle.checked ? 'flex' : 'none'; });
+
+function collectParams() {
+  const params = new URLSearchParams();
+  const put = (el) => {
+    el.querySelectorAll('input,select').forEach(f => {
+      if (!f.name || f.name === 'day') return;
+      if (f.type === 'checkbox') { params.set(f.name, f.checked); return; }
+      if (f.value !== '') params.set(f.name, f.value);
+    });
+  };
+  put(common);
+  put(ryan);
+  const days = [...ryan.querySelectorAll('input[name="day"]:checked')].map(c => c.value);
+  if (days.length) params.set('days', days.join(','));
+  return params;
+}
+
+function setStatus(message, isError) {
+  status.textContent = message || '';
+  status.classList.toggle('error', !!isError);
+}
+
+function renderFares(fares) {
+  tbody.innerHTML = '';
+  if (!fares.length) { setStatus('No fares found.', false); return; }
+  for (const f of fares) {
+    const tr = document.createElement('tr');
+    const cells = [f.sourceName, f.origin, f.destination, f.outboundDate || '', f.inboundDate || '',
+      f.price, f.currency, f.flightId || ''];
+    for (const value of cells) {
+      const td = document.createElement('td');
+      td.textContent = value == null ? '' : value;
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+}
+
+async function load(url) {
+  setStatus('Loading…', false);
+  try {
+    const res = await fetch(url);
+    const body = await res.json();
+    if (!res.ok) { setStatus(body.error || ('Request failed: ' + res.status), true); return; }
+    renderFares(body);
+    if (body.length) setStatus(body.length + ' fare(s).', false);
+  } catch (e) {
+    setStatus('Request failed: ' + e.message, true);
+  }
+}
+
+ryan.addEventListener('click', e => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  if (btn.dataset.action === 'snapshot') load('/api/ryanair/snapshot');
+  if (btn.dataset.action === 'refresh') load('/api/ryanair/search?' + collectParams().toString());
+});
+
+// On open, show the last saved snapshot.
+load('/api/ryanair/snapshot');
+</script>
+</body>
+</html>
