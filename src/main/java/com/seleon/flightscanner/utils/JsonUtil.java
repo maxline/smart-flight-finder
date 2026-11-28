@@ -40,6 +40,14 @@ public class JsonUtil {
         return fares;
     }
 
+    public static String objectToJson(Object value) {
+        try {
+            return MAPPER.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            throw new RuntimeException("Failed to write JSON", e);
+        }
+    }
+
     public static <T> String listToNewLineString(List<T> list) {
         return list.stream()
                 .map(Object::toString)

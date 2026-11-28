@@ -117,6 +117,13 @@ public class RyanAirFareSource implements FareSource {
                 .build();
     }
 
+    /**
+     * Normalizes a raw RyanAir fares response (as stored in a snapshot file) into common Fares.
+     */
+    public List<Fare> normalize(String responseBody) {
+        return toFares(JsonUtil.jsonToObject(responseBody, FlightData.class));
+    }
+
     static List<Fare> toFares(FlightData flightData) {
         List<Fare> fares = new ArrayList<>();
         if (flightData == null || flightData.getFares() == null) {
