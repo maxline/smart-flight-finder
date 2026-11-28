@@ -100,41 +100,76 @@
   </table>
 </div>
 
+<!-- Wizz Air block: provider filters, button and results -->
+<div class="card" data-block="wizzair">
+  <h2>Wizz Air filters</h2>
+  <div class="row">
+    <label>Trip duration
+      <select name="tripDuration">
+        <option value="ANYTIME">Anytime</option>
+        <option value="WEEKEND">Weekend</option>
+      </select>
+    </label>
+  </div>
+  <div class="hint">The fare finder searches the whole period (from the common block) for the best offers to any destination, round trip. Months come from the common Period; partial months are taken whole.</div>
+
+  <div class="row" style="margin-top:12px">
+    <button class="primary" data-action="wizz-search">Wizz Air (live search)</button>
+  </div>
+  <div class="status" data-status="wizzair"></div>
+
+  <table data-results="wizzair" style="margin-top:10px">
+    <thead>
+      <tr><th>Source</th><th>Origin</th><th>Destination</th><th>Outbound</th><th>Inbound</th><th>Price</th><th>Currency</th><th>Flight</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
 <script>
 const common = document.querySelector('[data-block="common"]');
 const ryan = document.querySelector('[data-block="ryanair"]');
-const status = document.querySelector('[data-status="ryanair"]');
-const tbody = document.querySelector('[data-results="ryanair"] tbody');
+const wizz = document.querySelector('[data-block="wizzair"]');
 
 // Exact-date toggle: show the exact-date inputs only when checked.
 const toggle = ryan.querySelector('[data-toggle="exact"]');
 const exactBox = ryan.querySelector('[data-exact]');
 toggle.addEventListener('change', () => { exactBox.style.display = toggle.checked ? 'flex' : 'none'; });
 
-function collectParams() {
+function putFields(params, el) {
+  el.querySelectorAll('input,select').forEach(f => {
+    if (!f.name || f.name === 'day') return;
+    if (f.type === 'checkbox') { params.set(f.name, f.checked); return; }
+    if (f.value !== '') params.set(f.name, f.value);
+  });
+}
+
+function ryanParams() {
   const params = new URLSearchParams();
-  const put = (el) => {
-    el.querySelectorAll('input,select').forEach(f => {
-      if (!f.name || f.name === 'day') return;
-      if (f.type === 'checkbox') { params.set(f.name, f.checked); return; }
-      if (f.value !== '') params.set(f.name, f.value);
-    });
-  };
-  put(common);
-  put(ryan);
+  putFields(params, common);
+  putFields(params, ryan);
   const days = [...ryan.querySelectorAll('input[name="day"]:checked')].map(c => c.value);
   if (days.length) params.set('days', days.join(','));
   return params;
 }
 
-function setStatus(message, isError) {
+function wizzParams() {
+  const params = new URLSearchParams();
+  putFields(params, common);
+  putFields(params, wizz);
+  return params;
+}
+
+function setStatus(key, message, isError) {
+  const status = document.querySelector('[data-status="' + key + '"]');
   status.textContent = message || '';
   status.classList.toggle('error', !!isError);
 }
 
-function renderFares(fares) {
+function renderFares(key, fares) {
+  const tbody = document.querySelector('[data-results="' + key + '"] tbody');
   tbody.innerHTML = '';
-  if (!fares.length) { setStatus('No fares found.', false); return; }
+  if (!fares.length) { setStatus(key, 'No fares found.', false); return; }
   for (const f of fares) {
     const tr = document.createElement('tr');
     const cells = [f.sourceName, f.origin, f.destination, f.outboundDate || '', f.inboundDate || '',
@@ -148,28 +183,35 @@ function renderFares(fares) {
   }
 }
 
-async function load(url) {
-  setStatus('Loading…', false);
+// Loads fares for one provider only, into that provider's own table. Searches never mix.
+async function load(key, url) {
+  setStatus(key, 'Loading…', false);
   try {
     const res = await fetch(url);
     const body = await res.json();
-    if (!res.ok) { setStatus(body.error || ('Request failed: ' + res.status), true); return; }
-    renderFares(body);
-    if (body.length) setStatus(body.length + ' fare(s).', false);
+    if (!res.ok) { setStatus(key, body.error || ('Request failed: ' + res.status), true); return; }
+    renderFares(key, body);
+    if (body.length) setStatus(key, body.length + ' fare(s).', false);
   } catch (e) {
-    setStatus('Request failed: ' + e.message, true);
+    setStatus(key, 'Request failed: ' + e.message, true);
   }
 }
 
 ryan.addEventListener('click', e => {
   const btn = e.target.closest('[data-action]');
   if (!btn) return;
-  if (btn.dataset.action === 'snapshot') load('/api/ryanair/snapshot');
-  if (btn.dataset.action === 'refresh') load('/api/ryanair/search?' + collectParams().toString());
+  if (btn.dataset.action === 'snapshot') load('ryanair', '/api/ryanair/snapshot');
+  if (btn.dataset.action === 'refresh') load('ryanair', '/api/ryanair/search?' + ryanParams().toString());
 });
 
-// On open, show the last saved snapshot.
-load('/api/ryanair/snapshot');
+wizz.addEventListener('click', e => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  if (btn.dataset.action === 'wizz-search') load('wizzair', '/api/wizzair/search?' + wizzParams().toString());
+});
+
+// On open, show the last saved RyanAir snapshot.
+load('ryanair', '/api/ryanair/snapshot');
 </script>
 </body>
 </html>
