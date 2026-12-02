@@ -28,6 +28,7 @@ public class FareFinderServer {
 
     private final HttpServer server;
     private final FareFinderService service;
+    private final AirportCities cities = new AirportCities();
 
     public FareFinderServer(int port, FareFinderService service) throws IOException {
         this.service = service;
@@ -88,7 +89,7 @@ public class FareFinderServer {
             }
             try {
                 List<Fare> fares = supplier.get();
-                sendJson(exchange, 200, JsonUtil.objectToJson(fares));
+                sendJson(exchange, 200, JsonUtil.objectToJson(FareRow.fromFares(fares, cities)));
             } catch (IllegalArgumentException e) {
                 sendJson(exchange, 400, error(e.getMessage()));
             } catch (RuntimeException e) {

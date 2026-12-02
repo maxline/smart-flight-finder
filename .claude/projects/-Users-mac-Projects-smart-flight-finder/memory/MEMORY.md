@@ -1,0 +1,1 @@
+- [Build toolchain](build-toolchain.md) — use JDK 21 (JDK 25 breaks Lombok); one Spring test fails under the sandbox

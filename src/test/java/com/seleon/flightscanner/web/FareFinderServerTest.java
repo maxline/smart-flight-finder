@@ -82,6 +82,7 @@ class FareFinderServerTest {
         assertEquals(0, ryanAir.searchCalls, "RyanAir must not run on a Wizz search");
         assertTrue(response.body().contains("\"sourceName\":\"Wizz Air\""));
         assertTrue(response.body().contains("\"destination\":\"BCN\""));
+        assertTrue(response.body().contains("\"destinationCity\":\"Barcelona\""));
     }
 
     @Test
@@ -99,6 +100,7 @@ class FareFinderServerTest {
         assertEquals(1, ryanAir.searchCalls);
         assertTrue(response.body().contains("\"sourceName\":\"RyanAir\""));
         assertTrue(response.body().contains("\"flightId\":\"FR123\""));
+        assertTrue(response.body().contains("\"destinationCity\":\"Barcelona\""));
     }
 
     @Test

@@ -38,8 +38,8 @@
   <h2>Common filters <span class="tag">all providers</span></h2>
   <div class="row">
     <label>Origin <input type="text" name="origin" value="WRO" size="5"></label>
-    <label>Period from <input type="month" name="periodFrom" value="2026-12"></label>
-    <label>Period to <input type="month" name="periodTo" value="2027-02"></label>
+    <label>Period from <input type="month" name="periodFrom"></label>
+    <label>Period to <input type="month" name="periodTo"></label>
     <label>Trip type
       <select name="tripType">
         <option value="ONE_WAY">One way</option>
@@ -56,7 +56,7 @@
     <label>Holiday type
       <select name="holidayType">
         <option value="">- choose -</option>
-        <option value="BEACH">Beach</option>
+        <option value="BEACH" selected>Beach</option>
         <option value="CITY_BREAK">City break</option>
         <option value="FAMILY">Family</option>
         <option value="NIGHT_LIFE">Night life</option>
@@ -166,13 +166,24 @@ function setStatus(key, message, isError) {
   status.classList.toggle('error', !!isError);
 }
 
+// "2026-12-12T17:40:00" -> "2026-12-12 17:40 Sat"
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function formatOutbound(value) {
+  if (!value) return '';
+  const [date, time = ''] = value.split('T');
+  const [y, m, d] = date.split('-').map(Number);
+  const weekday = WEEKDAYS[new Date(y, m - 1, d).getDay()];
+  return date + ' ' + time.slice(0, 5) + ' ' + weekday;
+}
+
 function renderFares(key, fares) {
   const tbody = document.querySelector('[data-results="' + key + '"] tbody');
   tbody.innerHTML = '';
   if (!fares.length) { setStatus(key, 'No fares found.', false); return; }
   for (const f of fares) {
     const tr = document.createElement('tr');
-    const cells = [f.sourceName, f.origin, f.destination, f.outboundDate || '', f.inboundDate || '',
+    const destination = f.destinationCity ? f.destination + ' - ' + f.destinationCity : f.destination;
+    const cells = [f.sourceName, f.origin, destination, formatOutbound(f.outboundDate), f.inboundDate || '',
       f.price, f.currency, f.flightId || ''];
     for (const value of cells) {
       const td = document.createElement('td');
@@ -209,6 +220,12 @@ wizz.addEventListener('click', e => {
   if (!btn) return;
   if (btn.dataset.action === 'wizz-search') load('wizzair', '/api/wizzair/search?' + wizzParams().toString());
 });
+
+// Period defaults to the current month (both ends), computed from the browser's date.
+const now = new Date();
+const currentMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+common.querySelector('[name="periodFrom"]').value = currentMonth;
+common.querySelector('[name="periodTo"]').value = currentMonth;
 
 // On open, show the last saved RyanAir snapshot.
 load('ryanair', '/api/ryanair/snapshot');
