@@ -37,7 +37,7 @@ public class WizzAirFareSource implements FareSource {
     private static final String NAME = "Wizz Air";
 
     // The versioned path changes over time; a stale version returns HTTP 404.
-    private static final String ENDPOINT = "https://be.wizzair.com/29.27.0/Api/search/SmartSearchCheapFlightsV2";
+    private static final String ENDPOINT = "https://be.wizzair.com/29.33.0/Api/search/SmartSearchCheapFlightsV2";
 
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyy-MM");
 
